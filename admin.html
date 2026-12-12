@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin - Hub des Monstres</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#110a22;color:#f1ecff;margin:0;padding:12px;max-width:640px;margin:auto}
+h1{color:#ffd84d}h2{color:#ffd84d;font-size:1.1rem;margin:0 0 8px}
+.p{background:#1f1538;border:2px solid #3d2b6e;border-radius:12px;padding:12px;margin-bottom:12px}
+label{display:block;margin-top:8px;font-size:.9rem}
+input,select{width:100%;padding:9px;border-radius:8px;border:2px solid #4b3585;background:#120b25;color:#fff;font:inherit}
+button{margin-top:10px;padding:10px 14px;border:0;border-radius:8px;background:#22b573;color:#fff;font:inherit;font-weight:bold}
+button.r{background:#e04a5f;margin:0;padding:4px 9px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #4b3585;font-size:.85rem}
+#msg{position:sticky;top:0;background:#ffd84d;color:#2b1d4e;padding:8px;border-radius:8px;display:none;font-weight:bold}
+</style></head><body>
+<h1>🛠️ Admin</h1><div id="msg"></div>
+<div class="p"><h2>🔑 Connexion</h2>
+<input id="key" type="password" placeholder="Clé admin">
+<button onclick="login()">Se connecter</button></div>
+<div id="app" style="display:none">
+<div class="p"><h2>📢 Annonce</h2>
+<input id="a_t" maxlength="140" placeholder="Texte affiché à tous">
+<button onclick="go({cmd:'msg',t:v('a_t')})">Envoyer</button>
+<button class="r" onclick="go({cmd:'clearMsg'})">Effacer</button></div>
+<div class="p"><h2>🎉 Événement (chance x)</h2>
+<label>Nom</label><input id="e_nm" value="Événement">
+<label>Cible</label><select id="e_t"></select>
+<label>Chance multipliée par</label><input id="e_x" type="number" value="5" step="any">
+<label>Durée (minutes)</label><input id="e_min" type="number" value="60">
+<button onclick="go({cmd:'event',nm:v('e_nm'),t:v('e_t'),x:v('e_x'),min:v('e_min')})">Lancer</button></div>
+<div class="p"><h2>🎁 Cadeau (⭐ pour tous)</h2>
+<label>Nom</label><input id="g_nm" value="Cadeau">
+<label>Étoiles d'or (1-10, une fois par joueur)</label><input id="g_stars" type="number" value="1">
+<label>Disponible (minutes)</label><input id="g_min" type="number" value="60">
+<button onclick="go({cmd:'gift',nm:v('g_nm'),stars:v('g_stars'),min:v('g_min')})">Offrir</button></div>
+<div class="p"><h2>🧬 Nouvelle mutation (mise à jour)</h2>
+<label>Identifiant</label><input id="m_id"><label>Emoji</label><input id="m_em" value="🧪"><label>Nom</label><input id="m_nm">
+<label>PV</label><input id="m_pv" type="number" value="0"><label>Attaque</label><input id="m_atk" type="number" value="0">
+<label>Défense</label><input id="m_def" type="number" value="0"><label>Vitesse</label><input id="m_vit" type="number" value="0">
+<label>Esquive %</label><input id="m_dg" type="number" value="0"><label>Critique %</label><input id="m_cc" type="number" value="0">
+<label>Dégâts +</label><input id="m_fd" type="number" value="0"><label>Dégâts reçus -</label><input id="m_rd" type="number" value="0">
+<label>Soin / tour</label><input id="m_rg" type="number" value="0">
+<button onclick="go(f('mut','m_',['id','em','nm','pv','atk','def','vit','dg','cc','fd','rd','rg']))">Ajouter</button></div>
+<div class="p"><h2>💎 Nouvelle variante</h2>
+<label>Code</label><input id="r_id"><label>Emoji</label><input id="r_em" value="💎"><label>Nom</label><input id="r_nm">
+<label>Multiplicateur</label><input id="r_mul" type="number" value="2" step="any"><label>Chance %</label><input id="r_p" type="number" value="1" step="any">
+<label>Type</label><select id="r_t"><option value="p">Pierre</option><option value="o">Minerai</option></select>
+<label>Couleur</label><input id="r_col" type="color" value="#ff8800">
+<button onclick="go(f('rar','r_',['id','em','nm','mul','p','t','col']))">Ajouter</button></div>
+<div class="p"><h2>🔥 Nouvel élément</h2>
+<label>Identifiant</label><input id="l_id"><label>Emoji</label><input id="l_em" value="🔮"><label>Nom</label><input id="l_nm">
+<label>Fort contre (id, ex: feu)</label><input id="l_s"><label>Faible contre (id)</label><input id="l_w">
+<button onclick="go(f('el','l_',['id','em','nm','s','w']))">Ajouter</button></div>
+<div class="p"><h2>🥚 Easter egg</h2>
+<label>Prénom exact</label><input id="g2_nm"><label>Mutation (id)</label><input id="g2_mu" placeholder="ex: dragon">
+<label>Variante (code)</label><input id="g2_q"><label>Élément (id)</label><input id="g2_el"><label>Dessin (vert, bleu, rose, gris, neon, inv, vieux, sat)</label><input id="g2_fx">
+<button onclick="go(f('egg','g2_',['nm','mu','q','el','fx']))">Ajouter</button></div>
+<div class="p"><h2>🚫 Cacher une mutation</h2>
+<select id="h_k"></select>
+<button onclick="go({cmd:'hide',k:v('h_k')})">Cacher</button></div>
+<div class="p"><h2>📋 En cours</h2><div id="list"></div></div>
+</div>
+<script>
+const MUTS=[["rainbow", "🌈 Arc-en-ciel"], ["colosse", "💪 Colosse"], ["carapace", "🐢 Carapace"], ["eclair", "⚡ Éclair"], ["geant", "🦣 Géant"], ["mini", "🐜 Mini"], ["fantome", "👻 Fantôme"], ["feu", "🔥 Enflammé"], ["vampire", "🧛 Vampire"], ["dore", "✨ Doré"], ["glace", "❄️ Glacial"], ["epines", "🌵 Épineux"], ["regen", "🌿 Régénérant"], ["chasseur", "🎯 Chasseur"], ["venin", "☠️ Venimeux"], ["berserk", "😡 Berserk"], ["cristal", "💎 Cristal"], ["nuit", "🌙 Nocturne"], ["flottant", "🎈 Flottant"], ["coeur", "💓 Cœur battant"], ["ombre", "🌑 Ombre"], ["glitch", "📺 Glitch"], ["aigle", "🦅 Aigle"], ["rocher", "🪨 Rocheux"], ["lave", "🌋 Lave"], ["foudre", "🌩️ Foudroyant"], ["lame", "🗡️ Lame"], ["bouclier", "🔰 Bouclier"], ["chance", "🍀 Chanceux"], ["lunaire", "🌕 Lunaire"], ["solaire", "☀️ Solaire"], ["ocean", "🌊 Océan"], ["ressort", "🦘 Bondissant"], ["mirage", "🌫️ Mirage"], ["phenix", "🕊️ Phénix"], ["armure", "🤖 Robot"], ["felin", "🐱 Félin"], ["bulle", "🫧 Bulle"], ["crane", "💀 Squelette"], ["acide", "🧫 Acide"], ["ninja", "🥷 Ninja"], ["titan", "🗿 Titan"], ["vortex", "🌀 Vortex"], ["sablier", "⏳ Sablier"], ["ange", "😇 Ange"], ["diable", "😈 Diable"], ["radiation", "☢️ Radioactif"], ["dragon", "🐉 Dragon"], ["licorne", "🦄 Licorne"], ["savant", "🧠 Savant"], ["tornade", "🌪️ Tornade"], ["kraken", "🐙 Kraken"], ["hibou", "🦉 Hibou"], ["loup", "🐺 Loup"], ["requin", "🦈 Requin"], ["scorpion", "🦂 Scorpion"], ["elephant", "🐘 Éléphant"], ["rhino", "🦏 Rhinocéros"], ["araignee", "🕷️ Araignée"], ["chauve", "🦇 Chauve-souris"], ["mage", "🔮 Mage"], ["fee", "🧚 Fée"], ["champi", "🍄 Champignon"], ["cosmos", "🪐 Cosmique"]];
+const QS=[["d", "💠|4|diamant", "p"], ["ru", "❤️|3|rubis", "p"], ["sa", "💙|3|saphir", "p"], ["em", "💚|3|émeraude", "p"], ["ur", "☢️|3|uranium", "o"], ["op", "🤍|2.5|opale", "p"], ["pl", "⚪|2.5|platine", "o"], ["ti", "🔩|2.5|titane", "o"], ["ob", "⬛|2|obsidienne", "p"], ["g", "✨|2|dorée", "o"], ["ag", "🥈|1.75|argent", "o"], ["am", "🟣|2|améthyste", "p"], ["to", "🟠|2|topaze", "p"], ["gr", "🟥|1.75|grenat", "p"], ["ja", "🟩|1.75|jade", "p"], ["la", "🔷|1.75|lapis-lazuli", "p"], ["on", "⚫|1.5|onyx", "p"], ["ci", "🟡|1.5|citrine", "p"], ["qu", "🔮|1.5|quartz", "p"], ["tu", "🩵|1.5|turquoise", "p"], ["cu", "🟤|1.5|cuivre", "o"], ["fe", "⛓️|1.5|fer", "o"]];
+let KEY='',S=null;
+const $=i=>document.getElementById(i);
+const v=i=>$(i).value;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function f(cmd,p,ks){const o={cmd};ks.forEach(k=>o[k]=v(p+k));return o}
+function note(t){const m=$('msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',3000)}
+async function api(body){
+  const r=await fetch('/api/admin',{method:'POST',headers:{'content-type':'application/json','x-admin-key':KEY},body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+async function login(){
+  KEY=v('key');
+  try{S=await api({cmd:'unhide',k:'-'});$('app').style.display='block';fill();render();note('Connecté')}
+  catch(e){note('❌ '+e.message)}}
+async function go(b){
+  try{S=await api(b);render();note('✅ Fait')}catch(e){note('❌ '+e.message)}}
+function fill(){
+  $('e_t').innerHTML=MUTS.map(m=>'<option value="m:'+m[0]+'">🧬 '+esc(m[1])+'</option>').join('')+QS.map(q=>'<option value="q:'+q[0]+'">💠 '+esc(q[1]+' '+q[2])+'</option>').join('');
+  $('h_k').innerHTML=MUTS.map(m=>'<option value="'+m[0]+'">'+esc(m[1])+'</option>').join('')}
+function row(t,b){return '<div class="row"><span>'+t+'</span>'+(b||'')+'</div>'}
+function rb(o){return '<button class="r" onclick=\'go('+JSON.stringify(o).replace(/'/g,"&#39;")+')\'>🗑️</button>'}
+function render(){
+  const d=S.dev;let h='';
+  const left=t=>Math.max(0,Math.round((t-Date.now())/60000))+' min';
+  if(S.msg)h+=row('📢 '+esc(S.msg.t));
+  S.events.forEach(e=>h+=row('🎉 '+esc(e.nm)+' '+esc(e.t)+' x'+e.x+' ('+left(e.until)+')',rb({cmd:'delEvent',id:e.id})));
+  S.gifts.forEach(g=>h+=row('🎁 '+esc(g.nm)+' '+g.stars+'🌟 ('+left(g.until)+')',rb({cmd:'delEvent',id:g.id})));
+  Object.keys(d.muts).forEach(k=>h+=row('🧬 '+esc(d.muts[k].n),rb({cmd:'delDev',w:'muts',k})));
+  Object.keys(d.rar).forEach(k=>h+=row('💎 '+esc(d.rar[k].pre+d.rar[k].n),rb({cmd:'delDev',w:'rar',k})));
+  Object.keys(d.el).forEach(k=>h+=row('🔥 '+esc(d.el[k].e+' '+d.el[k].n),rb({cmd:'delDev',w:'el',k})));
+  d.eggs.forEach((e,i)=>h+=row('🥚 '+esc(e.nm),rb({cmd:'delDev',w:'eggs',k:i})));
+  d.del.forEach(k=>h+=row('🚫 '+esc(k),'<button class="r" style="background:#3d7cff" onclick=\'go({cmd:"unhide",k:"'+esc(k)+'"})\'>↩</button>'));
+  $('list').innerHTML=h||'Rien pour le moment.'}
+</script></body></html>
