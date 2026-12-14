@@ -18,6 +18,7 @@ if (!KEY) {
 
 const empty = () => ({
   rev: 1, msg: null, events: [], gifts: [],
+  boss: [], mons: [], ach: [], achDel: [],
   dev: {
     muts: {}, rar: {}, el: {},
     eggs: [], del: []
@@ -38,6 +39,8 @@ function clean() {
   const now = Date.now();
   S.events = S.events.filter(e => e.until > now);
   S.gifts = S.gifts.filter(g => g.until > now);
+  S.boss = S.boss.filter(g => g.until > now);
+  S.mons = S.mons.filter(g => g.until > now);
 }
 
 const str = (v, n) => String(v == null ? '' : v)
@@ -51,6 +54,44 @@ const slug = s => str(s, 20).toLowerCase()
   .replace(/[^a-z0-9]/g, '');
 const uid = () => crypto.randomBytes(4)
   .toString('hex');
+const ASTAT = (
+  'wins losses created pixel best crits ' +
+  'dodges specials heals defs perfect ' +
+  'clutch maxHit dmg mutWins maxLvl spent ' +
+  'bought removed gold dia keyFights ' +
+  'keyWins steals hardWins easyWins ores ' +
+  'gems qAny found maxMuts totalMuts ' +
+  'bossWins syrBought qkinds').split(' ');
+const MAXIMG = 60000;
+const MAXN = 3;
+/* Monstre (boss ou cadeau) valide ou null */
+function foeOf(b) {
+  const n = str(b.n, 16);
+  if (!n) return null;
+  let i = String(b.i || '');
+  const okImg = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+  if (!okImg.test(i) || i.length > MAXIMG) {
+    i = '';
+  }
+  const m = (Array.isArray(b.m) ? b.m : [])
+    .map(x => String(x))
+    .filter(x => /^[a-z0-9_]{1,24}$/.test(x))
+    .slice(0, 6);
+  const q = {};
+  const qc = slug(b.qc).slice(0, 4);
+  if (qc) m.forEach(k => { q[k] = qc; });
+  const st = b.s || {};
+  const f = k => Math.floor(num(st[k], 1, 200, 5));
+  return {
+    n, i,
+    l: Math.floor(num(b.l, 1, 99, 1)),
+    s: { pv: f('pv'), atk: f('atk'),
+      def: f('def'), vit: f('vit') },
+    m, q, e: slug(b.e)
+  };
+}
+const until = b => Date.now() +
+  num(b.min, 1, 10080, 60) * 60000;
 
 /* Commandes admin : chaque commande valide
    ses donnees avant de modifier l'etat */
@@ -85,6 +126,65 @@ const CMD = {
   delEvent(b) {
     S.events = S.events.filter(e => e.id !== b.id);
     S.gifts = S.gifts.filter(g => g.id !== b.id);
+  },
+  boss(b) {
+    if (S.boss.length >= MAXN) {
+      return 'maximum ' + MAXN + ' boss';
+    }
+    const f = foeOf(b);
+    if (!f) return 'nom requis';
+    f.id = uid();
+    f.stars = Math.floor(num(b.stars, 0, 10, 0));
+    f.until = until(b);
+    S.boss.push(f);
+  },
+  delBoss(b) {
+    S.boss = S.boss.filter(x => x.id !== b.id);
+  },
+  giveMon(b) {
+    if (S.mons.length >= MAXN) {
+      return 'maximum ' + MAXN + ' cadeaux';
+    }
+    const f = foeOf(b);
+    if (!f) return 'nom requis';
+    f.id = uid();
+    f.until = until(b);
+    S.mons.push(f);
+  },
+  delMon(b) {
+    S.mons = S.mons.filter(x => x.id !== b.id);
+  },
+  ach(b) {
+    const id = 'x_' + slug(b.id);
+    const n = str(b.n, 40);
+    if (id === 'x_' || !n) {
+      return 'identifiant et nom requis';
+    }
+    if (!ASTAT.includes(b.st)) {
+      return 'statistique inconnue';
+    }
+    const a = {
+      id, n, d: str(b.d, 80), st: b.st,
+      g: Math.floor(num(b.g, 1, 100000, 1))
+    };
+    const i = S.ach.findIndex(x => x.id === id);
+    if (i >= 0) S.ach[i] = a;
+    else if (S.ach.length >= 60) {
+      return 'maximum 60 succès';
+    } else S.ach.push(a);
+  },
+  delAch(b) {
+    const id = str(b.id, 24);
+    if (id.startsWith('x_')) {
+      S.ach = S.ach.filter(x => x.id !== id);
+    } else if (id &&
+      !S.achDel.includes(id)) {
+      S.achDel.push(id);
+    }
+  },
+  restoreAch(b) {
+    S.achDel = S.achDel.filter(
+      x => x !== b.id);
   },
   mut(b) {
     const id = 'x_' + slug(b.id);
@@ -236,7 +336,7 @@ http.createServer((req, res) => {
     let body = '';
     req.on('data', c => {
       body += c;
-      if (body.length > 20000) req.destroy();
+      if (body.length > 300000) req.destroy();
     });
     req.on('end', () => {
       if (!same(req.headers['x-admin-key'] || '',
@@ -272,3 +372,4 @@ http.createServer((req, res) => {
   console.log('Admin : http://localhost:' +
     PORT + '/admin');
 });
+     
