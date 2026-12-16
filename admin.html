@@ -66,8 +66,13 @@ img.th{width:44px;height:44px;vertical-align:middle;background:#2a1d4d;border-ra
 <div class="p"><h2>👹 Boss temporaire</h2>
 <div id="boss_f"></div>
 <label>Récompense (⭐ d'or, 0-10, une fois par joueur)</label><input id="boss_stars" type="number" value="1">
+<label>🎁 Cadeau en plus à la victoire</label>
+<select id="boss_rt" onchange="rtShow()"><option value="none">Aucun</option><option value="mon">🐲 Un monstre</option><option value="ev">🎉 Un événement (pour le gagnant)</option><option value="mut">🧬 Une mutation sur la créature victorieuse</option></select>
+<div id="rt_mon" style="display:none"><div id="rw_f"></div></div>
+<div id="rt_ev" style="display:none"><label>Nom</label><input id="rw_ev_nm" value="Boss vaincu"><label>Cible</label><select id="rw_ev_tg"></select><label>Chance multipliée par</label><input id="rw_ev_x" type="number" value="5" step="any"><label>Durée (minutes)</label><input id="rw_ev_min" type="number" value="60"></div>
+<div id="rt_mut" style="display:none"><label>Mutation</label><select id="rw_mu"></select><label>Variante</label><select id="rw_mq"></select></div>
 <label>Disponible (minutes)</label><input id="boss_min" type="number" value="60">
-<button onclick="sendMon('boss','boss_',['stars','min'])">Lancer le boss</button></div>
+<button onclick="sendBoss()">Lancer le boss</button></div>
 <div class="p"><h2>🐲 Donner un monstre à tous</h2>
 <div id="give_f"></div>
 <label>Disponible (minutes, une fois par joueur)</label><input id="give_min" type="number" value="60">
@@ -104,6 +109,77 @@ async function go(b){
   try{S=await api(b);render();note('✅ Fait')}catch(e){note('❌ '+e.message)}}
 function fill(){
   $('e_t').innerHTML=MUTS.map(m=>'<option value="m:'+m[0]+'">🧬 '+esc(m[1])+'</option>').join('')+QS.map(q=>'<option value="q:'+q[0]+'">💠 '+esc(q[1]+' '+q[2])+'</option>').join('');
+  $('h_k').innerHTML=MUTS.map(m=>'<option value="'+m[0]+'">'+esc(m[1])+'</option>').join('')}
+function row(t,b){return '<div class="row"><span>'+t+'</span>'+(b||'')+'</div>'}
+function rb(o){return '<button class="r" onclick=\'go('+JSON.stringify(o).replace(/'/g,"&#39;")+')\'>🗑️</button>'}
+function render(){
+  const d=S.dev;let h='';fillSel();
+  const left=t=>Math.max(0,Math.round((t-Date.now())/60000))+' min';
+  (S.boss||[]).forEach(b=>h+=row((b.i?'<img class="th" src="'+b.i+'"> ':'')+'👹 '+esc(b.n)+(b.rw?' 🎁'+({mon:'🐲',ev:'🎉',mut:'🧬'}[b.rw.t]||''):'')+' niv '+b.l+' ('+left(b.until)+')',rb({cmd:'delBoss',id:b.id})));
+  (S.mons||[]).forEach(b=>h+=row((b.i?'<img class="th" src="'+b.i+'"> ':'')+'🐲 '+esc(b.n)+' ('+left(b.until)+')',rb({cmd:'delMon',id:b.id})));
+  (S.ach||[]).forEach(a=>h+=row('🏆 '+esc(a.n)+' ('+esc(a.st)+' ≥ '+a.g+')',rb({cmd:'delAch',id:a.id})));
+  (S.achDel||[]).forEach(k=>{const a=BASEACH.find(x=>x[0]===k);h+=row('🚫🏆 '+esc(a?a[1]:k),'<button class="r" style="background:#3d7cff" onclick=\'go({cmd:"restoreAch",id:"'+esc(k)+'"})\'>↩</button>')});
+  if(S.msg)h+=row('📢 '+esc(S.msg.t));
+  S.events.forEach(e=>h+=row('🎉 '+esc(e.nm)+' '+esc(e.t)+' x'+e.x+' ('+left(e.until)+')',rb({cmd:'delEvent',id:e.id})));
+  S.gifts.forEach(g=>h+=row('🎁 '+esc(g.nm)+' '+g.stars+'🌟 ('+left(g.until)+')',rb({cmd:'delEvent',id:g.id})));
+  Object.keys(d.muts).forEach(k=>h+=row('🧬 '+esc(d.muts[k].n),rb({cmd:'delDev',w:'muts',k})));
+  Object.keys(d.rar).forEach(k=>h+=row('💎 '+esc(d.rar[k].pre+d.rar[k].n),rb({cmd:'delDev',w:'rar',k})));
+  Object.keys(d.el).forEach(k=>h+=row('🔥 '+esc(d.el[k].e+' '+d.el[k].n),rb({cmd:'delDev',w:'el',k})));
+  d.eggs.forEach((e,i)=>h+=row('🥚 '+esc(e.nm),rb({cmd:'delDev',w:'eggs',k:i})));
+  d.del.forEach(k=>h+=row('🚫 '+esc(k),'<button class="r" style="background:#3d7cff" onclick=\'go({cmd:"unhide",k:"'+esc(k)+'"})\'>↩</button>'));
+  $('list').innerHTML=h||'Rien pour le moment.'}
+
+const BASEACH=[["allmut","🧬 Maître des mutations"],["allfound","📖 Encyclopédie complète"],["c1","🎨 Premier monstre"],["c3","🖼️ Petit zoo"],["c5","🏠 Collectionneur"],["c10","🏰 Grand zoo"],["c20","🌍 Arche de Noé"],["px1","👾 Pixel artiste"],["px5","🕹️ Maître du pixel"],["w1","⚔️ Première victoire"],["w5","🥉 Combattant"],["w10","🥈 Guerrier"],["w25","🥇 Champion"],["w50","👑 Légende"],["w100","🌟 Immortel"],["l1","💀 Première défaite"],["l10","🤕 Têtu"],["s3","🔥 Série de 3"],["s5","🔥 En feu"],["s10","☄️ Inarrêtable"],["cr1","💥 Coup critique"],["cr25","🎯 Tireur d'élite"],["d1","💨 Esquive !"],["d25","🥷 Insaisissable"],["sp10","💥 Spécial x10"],["h10","💚 Infirmier"],["df10","🛡️ Mur"],["pf1","✨ Sans égratignure"],["pf5","🧘 Intouchable"],["cl1","😅 Sur le fil"],["mh40","🔨 Gros coup"],["mh80","☄️ Coup monstrueux"],["dm500","🩸 500 dégâts"],["dm5k","🌋 5000 dégâts"],["mw1","🧟 Chasseur de mutants"],["mw10","🧬 Exterminateur"],["lv3","⭐ Niveau 3"],["lv5","🌠 Niveau 5"],["lv10","🚀 Niveau 10"],["pt10","💪 Entraînement"],["tm1","🧪 Première mutation"],["mm3","🧬 Triple mutant"],["mm10","🦠 Mutant extrême"],["f10","🔎 Curieux"],["f25","📚 Savant"],["b1","⚗️ Apprenti chimiste"],["b10","💰 Client fidèle"],["rm1","🧹 Nettoyage"],["g1","✨ Doré !"],["di1","💠 Diamant !!"],["k1","🔑 Premier défi"],["k5","🗝️ Habitué des défis"],["kw1","🤺 Duelliste"],["kw10","🏅 Maître duelliste"],["kc1","📋 Clé copiée"],["sy1","💉 Première seringue"],["sy5","🧰 Trousse complète"],["st1","🦹 Voleur de mutations"],["st10","🧛 Cambrioleur"],["gs5","🌟 Mine d'or"],["gs25","💫 Orfèvre"],["hd1","😈 Défi relevé"],["hd10","🔥 Roi du difficile"],["ez10","😊 Promenade"],["mm20","🧬 Mutant ultime"],["mm30","🧪 Monstre de labo"],["mm40","☣️ Chaos génétique"],["f40","📜 Grand savant"],["tm25","🧫 Éprouvettes"],["api","🐝 Secret d'Api"],["lv15","🏔️ Niveau 15"],["lv20","🌌 Niveau 20"],["w200","🏆 Bicentenaire"],["s20","🌋 Série de 20"],["mh120","💣 Coup apocalyptique"],["cr100","🎯 Centurion"],["d100","👤 Fantôme"],["sp50","🌠 Spécialiste"],["h50","🏥 Docteur"],["g5","🥇 Chasseur d'or"],["ore1","⛏️ Prospecteur"],["ore10","⚒️ Mineur"],["gem1","💎 Gemmologue"],["gem10","👑 Joaillier"],["qk5","🔍 Géologue"],["qk10","🪨 Minéralogiste"],["qk15","🏔️ Grand géologue"],["qkall","🌋 Cœur de la Terre"],["rare25","💠 Chanceux"],["rare100","🍀 Veinard"],["ru1","❤️ Rubis"],["sa1","💙 Saphir"],["em1","💚 Émeraude"],["trio","🎆 Trio précieux"],["ur1","☢️ Radioactif !"],["pl1","⚪ Platine"],["ti1","🔩 Titane"],["ob1","⬛ Obsidienne"],["w300","🏛️ Tricentenaire"],["kw25","⚔️ Duelliste suprême"],["sy10","💉 Pharmacien"],["st25","🦝 Pickpocket"],["hd25","😈 Maître du difficile"],["ez50","🌸 Balade"],["mm50","☣️ Aberration"],["f50","📕 Bibliothécaire"],["lv30","🌌 Niveau 30"],["c30","🦁 Ménagerie"],["b25","🧪 Alchimiste"],["rm50","🌟 Roi des étoiles"]];
+const ELMS=[["feu","🔥 Feu"],["eau","💧 Eau"],["plante","🌿 Plante"],["foudre","⚡ Foudre"],["terre","🪨 Terre"],["glace","❄️ Glace"],["ombre","🌑 Ombre"],["lumiere","☀️ Lumière"]];
+const ASTATS=[["wins","Victoires"],["losses","Défaites"],["created","Monstres créés"],["pixel","Monstres pixel art"],["best","Meilleure série"],["crits","Coups critiques"],["dodges","Esquives"],["specials","Attaques spéciales"],["heals","Soins"],["defs","Défenses"],["perfect","Victoires parfaites"],["clutch","Victoires sur le fil"],["maxHit","Plus gros coup"],["dmg","Dégâts totaux"],["mutWins","Ennemis mutés battus"],["maxLvl","Niveau max"],["spent","Points dépensés"],["bought","Achats au labo"],["removed","Mutations retirées"],["gold","Mutations dorées"],["dia","Mutations diamant"],["keyFights","Combats de clé"],["keyWins","Victoires de clé"],["steals","Mutations volées"],["hardWins","Victoires difficiles"],["easyWins","Victoires faciles"],["ores","Minerais obtenus"],["gems","Pierres obtenues"],["qAny","Variantes obtenues"],["found","Mutations découvertes"],["maxMuts","Mutations sur un monstre"],["totalMuts","Mutations en tout"],["bossWins","Boss battus"],["hcBest","Meilleure chaîne hardcore"],["hcWins","Victoires hardcore"],["syrBought","Seringues"],["qkinds","Raretés découvertes"]];
+const pads={};
+function mkPad(id){
+  const box=$(id);
+  box.innerHTML='<canvas class="pad" width="200" height="200"></canvas><div class="tb"><input type="color" value="#e04a5f"><input type="range" min="2" max="30" value="8" style="width:90px"><button type="button">✏️</button><button type="button">🧽</button><button type="button" class="r">🗑️</button></div>';
+  const cv=box.querySelector('canvas'),ctx=cv.getContext('2d');
+  const [col,sz,bp,be,bc]=[...box.querySelectorAll('input,button')];
+  let er=false,dr=false,last=null;
+  bp.onclick=()=>er=false;be.onclick=()=>er=true;
+  bc.onclick=()=>ctx.clearRect(0,0,200,200);
+  const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*200/r.width,y:(e.clientY-r.top)*200/r.height}};
+  const line=(a,b)=>{ctx.globalCompositeOperation=er?'destination-out':'source-over';ctx.strokeStyle=col.value;ctx.lineWidth=+sz.value;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);dr=true;last=pos(e);line(last,{x:last.x+.1,y:last.y})});
+  cv.addEventListener('pointermove',e=>{if(!dr)return;const p=pos(e);line(last,p);last=p});
+  const up=()=>dr=false;
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  pads[id]={clear:()=>ctx.clearRect(0,0,200,200),data(){
+    const d=ctx.getImageData(0,0,200,200).data;
+    for(let i=3;i<d.length;i+=4)if(d[i]>0)return cv.toDataURL('image/png');
+    return ''}};
+}
+function monFields(p){
+  const ms=[1,2,3].map(i=>'<select id="'+p+'m'+i+'"></select>').join('');
+  return '<label>Nom</label><input id="'+p+'n" maxlength="16">'
+  +'<label>Niveau (1-99)</label><input id="'+p+'l" type="number" value="1">'
+  +['pv','atk','def','vit'].map(k=>'<label>'+k.toUpperCase()+' (1-200)</label><input id="'+p+k+'" type="number" value="5">').join('')
+  +'<label>Élément</label><select id="'+p+'e"></select>'
+  +'<label>Mutations</label>'+ms
+  +'<label>Variante des mutations</label><select id="'+p+'qc"></select>'
+  +'<label>Dessin (vide = dessin au hasard)</label><div id="'+p+'pad"></div>'}
+function monData(p){
+  return{n:v(p+'n'),l:v(p+'l'),s:{pv:v(p+'pv'),atk:v(p+'atk'),def:v(p+'def'),vit:v(p+'vit')},e:v(p+'e'),m:[1,2,3].map(i=>v(p+'m'+i)).filter(Boolean),qc:v(p+'qc'),i:pads[p+'pad'].data()}}
+function rtShow(){
+  const t=v('boss_rt');
+  ['mon','ev','mut'].forEach(k=>$('rt_'+k).style.display=t===k?'block':'none')}
+async function sendBoss(){
+  const b=monData('boss_');
+  b.cmd='boss';b.stars=v('boss_stars');b.min=v('boss_min');
+  const t=v('boss_rt');
+  if(t==='mon')b.rw={t,mon:monData('rw_')};
+  if(t==='ev')b.rw={t,nm:v('rw_ev_nm'),tg:v('rw_ev_tg'),x:v('rw_ev_x'),min:v('rw_ev_min')};
+  if(t==='mut')b.rw={t,k:v('rw_mu'),qc:v('rw_mq')};
+  await go(b);
+}
+async function sendMon(cmd,p,extra){
+  const b=monData(p);b.cmd=cmd;extra.forEach(k=>b[k]=v(p+k));
+  await go(b);
+}
+function opts(a,none){return(none?'<option value="">'+none+'</option>':'')+a.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').[1]+' '+q[2])+'</option>').join('');
   $('h_k').innerHTML=MUTS.map(m=>'<option value="'+m[0]+'">'+esc(m[1])+'</option>').join('')}
 function row(t,b){return '<div class="row"><span>'+t+'</span>'+(b||'')+'</div>'}
 function rb(o){return '<button class="r" onclick=\'go('+JSON.stringify(o).replace(/'/g,"&#39;")+')\'>🗑️</button>'}
