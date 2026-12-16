@@ -61,7 +61,8 @@ const ASTAT = (
   'bought removed gold dia keyFights ' +
   'keyWins steals hardWins easyWins ores ' +
   'gems qAny found maxMuts totalMuts ' +
-  'bossWins syrBought qkinds').split(' ');
+  'bossWins syrBought qkinds ' +
+  'hcBest hcWins').split(' ');
 const MAXIMG = 60000;
 const MAXN = 3;
 /* Monstre (boss ou cadeau) valide ou null */
@@ -89,6 +90,38 @@ function foeOf(b) {
       def: f('def'), vit: f('vit') },
     m, q, e: slug(b.e)
   };
+}
+/* Cadeau d'un boss : monstre, evenement
+   ou mutation (null si aucun) */
+function rewardOf(b) {
+  const r = b.rw;
+  if (!r || !r.t || r.t === 'none') return null;
+  if (r.t === 'mon') {
+    const m = foeOf(r.mon || {});
+    return m ? { t: 'mon', mon: m } : null;
+  }
+  if (r.t === 'ev') {
+    const tg = String(r.tg || '');
+    if (!/^[mq]:[a-z0-9_]{1,12}$/.test(tg)) {
+      return null;
+    }
+    return {
+      t: 'ev', tg,
+      nm: str(r.nm, 30) || 'Boss vaincu',
+      x: num(r.x, 0.1, 100, 3),
+      min: Math.floor(num(r.min, 1, 10080, 60))
+    };
+  }
+  if (r.t === 'mut') {
+    const k = String(r.k || '');
+    if (!/^[a-z0-9_]{1,24}$/.test(k)) {
+      return null;
+    }
+    return {
+      t: 'mut', k, qc: slug(r.qc).slice(0, 4)
+    };
+  }
+  return null;
 }
 const until = b => Date.now() +
   num(b.min, 1, 10080, 60) * 60000;
@@ -136,6 +169,12 @@ const CMD = {
     f.id = uid();
     f.stars = Math.floor(num(b.stars, 0, 10, 0));
     f.until = until(b);
+    const rw = rewardOf(b);
+    const t = b.rw && b.rw.t;
+    if (t && t !== 'none' && !rw) {
+      return 'cadeau invalide';
+    }
+    if (rw) f.rw = rw;
     S.boss.push(f);
   },
   delBoss(b) {
@@ -372,4 +411,4 @@ http.createServer((req, res) => {
   console.log('Admin : http://localhost:' +
     PORT + '/admin');
 });
-     
+   
