@@ -62,7 +62,7 @@ const ASTAT = (
   'keyWins steals hardWins easyWins ores ' +
   'gems qAny found maxMuts totalMuts ' +
   'bossWins syrBought qkinds ' +
-  'hcBest hcWins').split(' ');
+  'hcBest hcWins fusions').split(' ');
 const MAXIMG = 60000;
 const MAXN = 3;
 /* Monstre (boss ou cadeau) valide ou null */
@@ -411,4 +411,4 @@ http.createServer((req, res) => {
   console.log('Admin : http://localhost:' +
     PORT + '/admin');
 });
-   
+     
